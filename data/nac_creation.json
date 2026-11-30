@@ -1,0 +1,16 @@
+{
+  "grant_id": "nac-creation",
+  "name": "Creation Grant",
+  "source_url": "https://www.nac.gov.sg/find-your-funding/projects/creation-grant/",
+  "guidelines_url": "https://isomer-user-content.by.gov.sg/407/9875a553-63f1-4421-9c2c-ad2daeb600bc/cg-grant-guidelines.pdf",
+  "apply_url": "https://oursggrants.gov.sg/grants/cg/instruction",
+  "checked_on": "2026-11-11",
+  "applicant_types": ["individual", "collective"],
+  "purpose": "支持已有创作实绩的艺术家开发原创作品、改编或重新创作。",
+  "stage": "创作开发",
+  "date_label": "开始创作",
+  "cycles": [{"apply_by": "2026-05-15T23:59:00+08:00", "earliest_event_date": "2026-10-31"}],
+  "documents": ["项目提案（官方模板）", "预算表（官方模板）", "核心成员简历", "至少两份相关过往作品样本", "创作参考，例如构想稿、草图或试写"],
+  "conditional_documents": {},
+  "manual_checks": "按指南复核合作申请人的创作职责与实绩、项目时长（最长 18 个月）、其他资助及排除条件。下一轮公布后复核当期要求。"
+}
