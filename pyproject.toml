@@ -1,0 +1,8 @@
+[project]
+name = "artlaunch"
+version = "0.1.0"
+requires-python = ">=3.11,<3.14"
+dependencies = ["beautifulsoup4>=4.12,<5", "streamlit>=1.45,<2"]
+
+[project.optional-dependencies]
+ai = ["crewai>=1,<2"]

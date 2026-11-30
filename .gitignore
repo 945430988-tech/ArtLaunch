@@ -1,0 +1,13 @@
+.deps/
+__pycache__/
+.venv/
+.uv-cache/
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.log
+.pytest_cache/
+dist/
+.crew-data/
+data/research_snapshot.json
