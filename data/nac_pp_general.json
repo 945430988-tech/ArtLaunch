@@ -1,0 +1,28 @@
+{
+  "grant_id": "nac-pp-general",
+  "name": "(General) Presentation & Participation Grant",
+  "source_url": "https://www.nac.gov.sg/find-your-funding/projects/general-presentation-and-participation-grant/",
+  "checked_on": "2026-11-11",
+  "applicant_types": ["individual", "arts_organisation", "collective"],
+  "guidelines_url": "https://isomer-user-content.by.gov.sg/407/98442b09-875f-476b-a15c-1e6aca02feb3/261028%20PP%20Grant%20Guidelines.pdf",
+  "apply_url": "https://oursggrants.gov.sg/",
+  "purpose": "在新加坡面向公众呈现艺术作品，包括演出、展览、艺术节、会议和音乐录制。",
+  "stage": "公开呈现",
+  "date_label": "首场公开活动",
+  "documents": ["项目提案（官方模板）", "预算表（官方模板）", "项目核心成员简历"],
+  "conditional_documents": {
+    "theatre": "戏剧或文学项目须附完整剧本或手稿。",
+    "music": "音乐录制须附三首拟发行作品的样带。",
+    "conference": "会议须附详细议程、讲者和主题。",
+    "first": "首次申请或 NAC 要求时须附作品样本。",
+    "sep": "以自雇人士身份申请时，备齐税务记录、近六个月 CPF 记录及无全职工作声明。"
+  },
+  "manual_checks": "详见指南第 4–5 页的合作团队、既有资助及其他排除条件。非正式团体须指定承担法律和财务责任的代表。音乐录制另有原创曲目、制作人及发布会要求。",
+  "cycles": [
+    {"apply_by": "2026-12-15T23:59:00+08:00", "earliest_event_date": "2027-04-15"},
+    {"apply_by": "2027-04-15T23:59:00+08:00", "earliest_event_date": "2027-08-15"},
+    {"apply_by": "2027-08-13T23:59:00+08:00", "earliest_event_date": "2027-12-15"},
+    {"apply_by": "2027-12-15T23:59:00+08:00", "earliest_event_date": "2028-04-15"}
+  ],
+  "event_date_rule": "Use the first event, performance or exhibition. For music recordings, check both the track release and the launch showcase against the earliest date."
+}
