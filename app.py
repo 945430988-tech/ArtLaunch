@@ -1,4 +1,5 @@
 import os
+import importlib.util
 from datetime import datetime
 
 import streamlit as st
@@ -88,7 +89,7 @@ for grant in catalog:
         cycle = st.selectbox("选择申请轮次", cycles, format_func=lambda c: c["apply_by"][:10] + " 截止") if cycles else None
         plan = make_plan(grant, project, result, cycle, today)
         st.markdown(plan[plan.rindex("\n## 材料清单"):])
-        if os.getenv("OPENAI_API_KEY") and result["status"] in {"可准备申请", "需补充信息"}:
+        if os.getenv("OPENAI_API_KEY") and importlib.util.find_spec("crewai") and result["status"] in {"可准备申请", "需补充信息"}:
             if st.button("生成 AI 提案建议", help="将本次项目资料发送给配置的模型。"):
                 try:
                     from agents import writing_notes

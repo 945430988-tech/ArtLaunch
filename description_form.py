@@ -1,16 +1,27 @@
 import streamlit as st
 
-from intake import DATES, LABELS, OPTIONS, QUESTIONS, extract, pending
+from intake import DATES, LABELS, OPTIONS, QUESTIONS, pending
+from llm_intake import configuration, extract_project
 from workflow import KIND_NAMES, required_documents
 
 
 def describe(idea, today, catalog):
+    try:
+        config = configuration(st.secrets)
+    except FileNotFoundError:
+        config = configuration()
+    if config["api_key"]:
+        st.caption("点击提取会将这段项目描述发送给 OpenAI 识别字段。资格判断仍由规则完成；请勿填写证件号码等无关个人资料。")
+    else:
+        st.caption("基础规则模式：管理员配置模型后，可自动理解更多说法。")
     if st.button("提取信息并初筛", type="primary"):
         if not idea.strip():
             st.warning("请先写一两句项目想法。")
             st.stop()
-        facts, tags = extract(idea, today)
-        st.session_state.intake = dict(idea=idea, facts=facts, tags=tags, edits={},
+        with st.spinner("正在理解项目描述…" if config["api_key"] else "正在提取项目信息…"):
+            extraction = extract_project(idea, today, config)
+        st.session_state.intake = dict(idea=idea, facts=extraction.facts, tags=extraction.tags,
+                                       reasons=extraction.reasons, mode=extraction.mode, notice=extraction.notice, edits={},
                                        revision=st.session_state.get("intake_serial", 0) + 1)
         st.session_state.intake_serial = st.session_state.intake["revision"]
         st.session_state.pop("notes", None)
@@ -21,6 +32,39 @@ def describe(idea, today, catalog):
     project = dict(idea=idea, budget=None, as_of=today, tags=state["tags"])
     project.update({k: v for k, (v, quote) in state["facts"].items()})
     project.update(state["edits"])
+    for name in LABELS:
+        widget_key = prefix + "field_" + name
+        if widget_key in st.session_state:
+            project[name] = st.session_state[widget_key]
+            state["edits"][name] = project[name]
+
+    if state.get("notice"):
+        st.warning(state["notice"])
+    else:
+        st.caption("本次已由大模型提取信息。请核对原文依据；以下资格结果由规则计算。")
+
+    # Ask only the next unanswered question used by the rule review. User answers
+    # stay local and override model claims; changing a field never calls the API.
+    missing = list(dict.fromkeys(pending(project, catalog, today)))
+    if missing:
+        name = missing[0]
+        st.subheader("还需要你确认")
+        st.write(QUESTIONS[name])
+        if state.get("reasons", {}).get(name):
+            st.caption(state["reasons"][name])
+        answer_key = prefix + "answer_" + name
+        if name in DATES:
+            answer = st.date_input("补充回答", value=None, key=answer_key)
+        else:
+            answer = st.selectbox("补充回答", OPTIONS.get(name, ["是", "否"]), index=None,
+                                   placeholder="请选择", format_func=lambda v: KIND_NAMES.get(v, v), key=answer_key)
+        if st.button("确认并继续", key=prefix + "confirm_" + name):
+            if answer is None:
+                st.warning("尚未确定可以先留空，查看下方初筛。")
+            else:
+                state["edits"][name] = answer
+                st.session_state[prefix + "field_" + name] = answer
+                st.rerun()
 
     st.subheader("项目基本信息")
     st.caption("已将描述中能确定的信息自动填入。留空表示待确认，可直接修改；修改后审核结果自动更新。字段旁的问号可查看识别依据。")
