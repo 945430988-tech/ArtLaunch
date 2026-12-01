@@ -18,7 +18,7 @@ tags = {"戏剧或文学": "theatre", "音乐录制": "music", "会议": "confer
 idea = st.text_area("你想做什么项目？", placeholder="例如，我们是非正式剧团，计划明年4月15日在新加坡社区剧场公演原创戏剧。这是我们第一次申请。", max_chars=3000, key="idea")
 with st.expander("第一次使用？复制一段示例"):
     st.code(f"我们是非正式剧团，多数成员是新加坡公民，非学校主办，也不属于课程。计划{today:%Y年%m月%d日}提交，2027年4月15日在新加坡社区剧场首演原创戏剧。首次申请。预算SGD5000。", language=None)
-    st.caption("系统会列出识别的原话。可更正、跳过不确定的问题，再查看逐项审核。")
+    st.caption("系统会自动填写项目基本信息。你可以直接修改字段；未确定的信息留空，并在字段旁查看识别依据。")
 manual = st.toggle("逐项填写", help="打开后可使用完整表单。")
 if manual:
     stage = st.radio("本次想资助哪个阶段？", ["公开呈现", "创作开发"], horizontal=True)

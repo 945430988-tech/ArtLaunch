@@ -4,7 +4,7 @@ import unittest
 
 from streamlit.testing.v1 import AppTest
 
-from intake import QUESTIONS, extract, pending
+from intake import LABELS, extract, pending
 from workflow import assess, grants
 
 
@@ -72,12 +72,39 @@ class IntakeTests(unittest.TestCase):
         app.text_area[0].input(IDEA.replace("多数成员是新加坡公民，", ""))
         app.button[0].click().run()
         self.assertFalse(app.exception)
-        self.assertEqual([w.label for w in app.selectbox if w.label in QUESTIONS.values()], [QUESTIONS["majority"]])
-        next(w for w in app.selectbox if w.label == QUESTIONS["majority"]).select("是").run()
-        next(w for w in app.button if w.label == "确认回答").click().run()
+        majority = next(w for w in app.selectbox if w.label == LABELS["majority"])
+        self.assertIsNone(majority.value)
+        self.assertTrue(any("待确认字段：" in w.value and LABELS["majority"] in w.value for w in app.info))
+        self.assertEqual(next(w for w in app.date_input if w.label == LABELS["event"]).value, date(2027, 4, 15))
+        self.assertTrue(any("需补充信息" in e.label for e in app.expander))
+        majority.select("是").run()
         self.assertFalse(app.exception)
         self.assertTrue(any("可准备申请" in e.label for e in app.expander))
         self.assertEqual(len(app.get("download_button")), 1)
+
+    def test_fixed_fields_edit_clear_and_reextract(self):
+        app = AppTest.from_file(str(Path(__file__).with_name("app.py"))).run()
+        app.text_area[0].input(IDEA + "预算SGD5000。")
+        app.button[0].click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(next(w for w in app.number_input if w.label == LABELS["budget"]).value, 5000)
+        next(w for w in app.date_input if w.label == LABELS["event"]).set_value(date(2027, 4, 14)).run()
+        self.assertTrue(any("日期不符" in e.label for e in app.expander))
+        next(w for w in app.date_input if w.label == LABELS["event"]).set_value(None).run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("需补充信息" in e.label for e in app.expander))
+        next(w for w in app.selectbox if w.label == LABELS["kind"]).select("individual").run()
+        self.assertIsNone(next(w for w in app.selectbox if w.label == LABELS["citizen"]).value)
+        self.assertFalse(any(w.label == LABELS["majority"] for w in app.selectbox))
+        next(w for w in app.selectbox if w.label == LABELS["kind"]).select("collective").run()
+        self.assertEqual(next(w for w in app.selectbox if w.label == LABELS["majority"]).value, "是")
+        self.assertIsNone(next(w for w in app.date_input if w.label == LABELS["event"]).value)
+        app.text_area[0].input(IDEA.replace("多数成员是新加坡公民，", "").replace("2027年4月15日", "明年四月中旬"))
+        app.button[0].click().run()
+        self.assertFalse(app.exception)
+        self.assertIsNone(next(w for w in app.date_input if w.label == LABELS["event"]).value)
+        self.assertIsNone(next(w for w in app.selectbox if w.label == LABELS["majority"]).value)
+        self.assertIsNone(next(w for w in app.number_input if w.label == LABELS["budget"]).value)
 
     def test_skipped_submission_date_is_not_a_confirmed_cycle(self):
         draft = profile(IDEA.replace("计划2026年12月1日提交，", ""))

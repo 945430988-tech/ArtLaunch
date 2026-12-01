@@ -1,16 +1,7 @@
 import streamlit as st
 
 from intake import DATES, LABELS, OPTIONS, QUESTIONS, extract, pending
-from workflow import KIND_NAMES
-
-
-def input_for(field, key, today=None):
-    if field == "budget":
-        return st.number_input("项目总预算（新加坡元）", min_value=0, value=None, step=100, key=key)
-    if field in DATES:
-        return st.date_input(QUESTIONS[field], value=None, min_value=today if field == "submit" else None, key=key)
-    return st.selectbox(QUESTIONS[field], OPTIONS.get(field, ["是", "否"]), index=None,
-                        format_func=lambda v: KIND_NAMES.get(v, v), key=key)
+from workflow import KIND_NAMES, required_documents
 
 
 def describe(idea, today, catalog):
@@ -19,7 +10,7 @@ def describe(idea, today, catalog):
             st.warning("请先写一两句项目想法。")
             st.stop()
         facts, tags = extract(idea, today)
-        st.session_state.intake = dict(idea=idea, facts=facts, tags=tags, edits={}, skipped=[],
+        st.session_state.intake = dict(idea=idea, facts=facts, tags=tags, edits={},
                                        revision=st.session_state.get("intake_serial", 0) + 1)
         st.session_state.intake_serial = st.session_state.intake["revision"]
         st.session_state.pop("notes", None)
@@ -30,54 +21,68 @@ def describe(idea, today, catalog):
     project = dict(idea=idea, budget=None, as_of=today, tags=state["tags"])
     project.update({k: v for k, (v, quote) in state["facts"].items()})
     project.update(state["edits"])
-    st.subheader("从描述中读到的信息")
-    if not state["facts"] and not state["edits"]:
-        st.caption("还没有可直接用于审核的信息。")
-    for k in LABELS:
-        if k in state["edits"]:
-            v = state["edits"][k]
-            st.text(f"{LABELS[k]}：{KIND_NAMES.get(v, v)}（你已确认）")
-        elif k in state["facts"]:
-            v, quote = state["facts"][k]
-            st.text(f"{LABELS[k]}：{KIND_NAMES.get(v, v)}　原文「{quote}」")
+
+    st.subheader("项目基本信息")
+    st.caption("已将描述中能确定的信息自动填入。留空表示待确认，可直接修改；修改后审核结果自动更新。字段旁的问号可查看识别依据。")
+
+    def field(name):
+        key = prefix + "field_" + name
+        if key not in st.session_state:
+            st.session_state[key] = project.get(name)
+        fact = state["facts"].get(name)
+        help_text = QUESTIONS.get(name, "填写项目总预算，不是申请资助金额。")
+        if fact:
+            help_text += f"\n\n识别依据：原文「{fact[1]}」"
+        if name in DATES:
+            value = st.date_input(LABELS[name], value=None, key=key, help=help_text)
+        elif name == "budget":
+            value = st.number_input(LABELS[name], min_value=0, value=None, step=100,
+                                    key=key, help=help_text)
+        else:
+            value = st.selectbox(LABELS[name], OPTIONS.get(name, ["是", "否"]), index=None,
+                                 placeholder="待确认", format_func=lambda v: KIND_NAMES.get(v, v),
+                                 key=key, help=help_text)
+        project[name] = value
+        state["edits"][name] = value
+
+    def row(*names):
+        for column, name in zip(st.columns(len(names)), names):
+            with column:
+                field(name)
+
+    row("stage", "kind")
+    row("submit", "budget")
+    stage, kind = project.get("stage"), project.get("kind")
+    if stage == "公开呈现":
+        row("event", "local")
+    elif stage == "创作开发":
+        row("start", "record")
+    identity = ("registered" if kind == "arts_organisation" else
+                "majority" if kind == "collective" and stage == "公开呈现" else
+                "citizen" if kind == "individual" or (kind == "collective" and stage == "创作开发") else None)
+    row(*([identity, "school"] if identity else ["school"]))
+
     if project.get("submit") and project["submit"] < today:
-        st.info("描述中的提交日已过去，未来轮次将按新的计划提交日审核。")
-        project["submit"] = None
-    with st.expander("更正信息或补充材料情况"):
-        field = st.selectbox("要更正哪一项？", list(LABELS), index=None,
-                             format_func=LABELS.get, key=prefix+"edit")
-        if field:
-            value = input_for(field, prefix+"edit_"+field, today)
-            if st.button("保存更正", disabled=value is None):
-                state["edits"][field] = value
-                if field in {"stage", "kind"}:
-                    state["skipped"] = []
-                st.rerun()
-            if st.button("清除此项，重新确认"):
-                state["edits"].pop(field, None)
-                state["facts"].pop(field, None)
-                state["skipped"] = [k for k in state["skipped"] if k != field]
-                st.rerun()
-        tag_names = {"theatre":"戏剧或文学", "first":"首次申请或被要求提供样本", "music":"音乐录制",
-                     "conference":"会议", "sep":"以自雇人士身份申请"}
+        st.warning("计划提交日期已过去，请在上方修改；该日期不会用于确认未来申请轮次。")
+
+    tag_names = {"theatre": "戏剧或文学", "first": "首次申请或被要求提供样本", "music": "音乐录制",
+                 "conference": "会议", "sep": "以自雇人士身份申请"}
+    if stage == "公开呈现":
         project["tags"] = st.multiselect("适用的材料条件", list(tag_names), default=state["tags"],
-                                         format_func=tag_names.get, key=prefix+"tags")
-        if project.get("stage"):
-            from workflow import required_documents
-            grant = next(g for g in catalog if g["stage"] == project["stage"])
-            project["prepared_docs"] = st.multiselect("已经备齐的材料", required_documents(grant, project["tags"]),
-                                                       key=prefix+"docs_"+grant["grant_id"])
-    pending_fields = [f for f in pending(project, catalog, today) if f not in state["skipped"]]
-    if pending_fields:
-        field = pending_fields[0]
-        st.subheader("还需要确认")
-        value = input_for(field, prefix+"ask_"+field, today)
-        left, right = st.columns(2)
-        if left.button("确认回答", type="primary", disabled=value is None):
-            state["edits"][field] = value
-            st.rerun()
-        if field != "stage" and right.button("暂时不清楚"):
-            state["skipped"].append(field)
-            st.rerun()
+                                         format_func=tag_names.get, key=prefix + "tags")
+        state["tags"] = project["tags"]
+        if "music" in project["tags"]:
+            field("release")
+    else:
+        project["tags"] = []
+    if not stage:
+        st.info("请先在「资助阶段」中选择本次申请的方向，其余字段可以暂时留空。")
         st.stop()
+    grant = next(g for g in catalog if g["stage"] == stage)
+    with st.expander("材料准备情况（可选）"):
+        project["prepared_docs"] = st.multiselect("已经备齐的材料", required_documents(grant, project["tags"]),
+                                                   key=prefix + "docs_" + grant["grant_id"])
+    missing = list(dict.fromkeys(pending(project, catalog, today)))
+    if missing:
+        st.info("影响当前审核结果的待确认字段：" + "、".join(LABELS[k] for k in missing) + "。请在上方补充，也可以先查看下方初筛。")
     return project
