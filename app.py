@@ -5,7 +5,8 @@ from datetime import datetime
 import streamlit as st
 
 from matching import SINGAPORE_TIME
-from workflow import assess, grants, make_plan, required_documents
+from workflow import assess, grants, make_plan
+from materials_form import project_situations, preparation_checklist
 
 st.set_page_config(page_title="ArtLaunch · 艺术资助规划", page_icon="🎭")
 st.title("ArtLaunch")
@@ -14,7 +15,6 @@ st.caption("申请前自查 · 当前覆盖两项 NAC 资助的部分规则，�
 today = datetime.now(SINGAPORE_TIME).date()
 choices = ["待确认", "是", "否"]
 kinds = {"独立艺术家": "individual", "非正式艺术团体": "collective", "注册机构": "arts_organisation"}
-tags = {"戏剧或文学": "theatre", "音乐录制": "music", "会议": "conference", "首次申请或被要求提供作品样本": "first", "自雇人士身份申请": "sep"}
 
 idea = st.text_area("你想做什么项目？", placeholder="例如，我们是非正式剧团，计划明年4月15日在新加坡社区剧场公演原创戏剧。这是我们第一次申请。", max_chars=3000, key="idea")
 with st.expander("第一次使用？复制一段示例"):
@@ -28,8 +28,7 @@ if manual:
     budget = right.number_input("项目总预算（新加坡元）", min_value=0, step=100, value=5000)
     submit = st.date_input("计划提交申请日期（新加坡时间）", value=today, min_value=today)
     when = st.date_input("首场公开活动日期" if stage == "公开呈现" else "开始创作日期", value=None)
-    details = st.multiselect("适用的材料条件", list(tags)) if stage == "公开呈现" else []
-    selected = [tags[d] for d in details]
+    selected = project_situations("manual_") if stage == "公开呈现" else []
     release = st.date_input("作品发行日期（首场公开活动请填发布会日期）", value=None) if "music" in selected else None
     identity = majority = registered = record = local = "待确认"
     if kind == "individual" or (kind == "collective" and stage == "创作开发"):
@@ -44,8 +43,7 @@ if manual:
         local = st.selectbox("是否在新加坡公开呈现？", choices)
     school = st.selectbox("项目是否由学校主办或属于课程？", choices)
     catalog = sorted(grants(), key=lambda g: g["stage"] != stage)
-    prepared = st.multiselect("哪些材料你已经准备好了？", required_documents(catalog[0], selected),
-                              help="只勾选手头已有的材料。留空表示尚未确认。", key=f"prepared_{stage}")
+    prepared = preparation_checklist(catalog[0], selected, "manual_" + catalog[0]["grant_id"])
     project = dict(idea=idea.strip(), stage=stage, kind=kind, budget=budget, submit=submit,
                    event=when if stage == "公开呈现" else None, start=when if stage == "创作开发" else None,
                    release=release, tags=selected, citizen=identity, majority=majority,

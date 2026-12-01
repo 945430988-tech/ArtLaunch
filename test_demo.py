@@ -54,8 +54,11 @@ class DemoTests(unittest.TestCase):
 
     def test_only_changed_answer_changes_its_review_row(self):
         app = self.run_project("首次申请的非正式剧团在社区公开演出", "公开呈现", date(2027, 4, 15))
-        app.multiselect[0].set_value(["戏剧或文学", "首次申请或被要求提供作品样本"]).run()
-        app.multiselect[1].set_value(app.multiselect[1].options)
+        next(w for w in app.checkbox if w.label == "项目包含戏剧或文学作品").check()
+        next(w for w in app.checkbox if w.label == "这是首次申请，或 NAC 已要求提供作品样本").check().run()
+        for w in app.checkbox:
+            if w.key and "prepared_" in w.key:
+                w.check()
         app.button[0].click().run()
         self.assertFalse(app.exception)
         def visible_rows(prefix):

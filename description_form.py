@@ -2,7 +2,8 @@ import streamlit as st
 
 from intake import DATES, LABELS, OPTIONS, QUESTIONS, pending
 from llm_intake import configuration, extract_project
-from workflow import KIND_NAMES, required_documents
+from workflow import KIND_NAMES
+from materials_form import project_situations, preparation_checklist
 
 
 def describe(idea, today, catalog):
@@ -109,11 +110,8 @@ def describe(idea, today, catalog):
     if project.get("submit") and project["submit"] < today:
         st.warning("计划提交日期已过去，请在上方修改；该日期不会用于确认未来申请轮次。")
 
-    tag_names = {"theatre": "戏剧或文学", "first": "首次申请或被要求提供样本", "music": "音乐录制",
-                 "conference": "会议", "sep": "以自雇人士身份申请"}
     if stage == "公开呈现":
-        project["tags"] = st.multiselect("适用的材料条件", list(tag_names), default=state["tags"],
-                                         format_func=tag_names.get, key=prefix + "tags")
+        project["tags"] = project_situations(prefix, state["tags"], automatic=True)
         state["tags"] = project["tags"]
         if "music" in project["tags"]:
             field("release")
@@ -123,9 +121,7 @@ def describe(idea, today, catalog):
         st.info("请先在「资助阶段」中选择本次申请的方向，其余字段可以暂时留空。")
         st.stop()
     grant = next(g for g in catalog if g["stage"] == stage)
-    with st.expander("材料准备情况（可选）"):
-        project["prepared_docs"] = st.multiselect("已经备齐的材料", required_documents(grant, project["tags"]),
-                                                   key=prefix + "docs_" + grant["grant_id"])
+    project["prepared_docs"] = preparation_checklist(grant, project["tags"], prefix + grant["grant_id"])
     missing = list(dict.fromkeys(pending(project, catalog, today)))
     if missing:
         st.info("影响当前审核结果的待确认字段：" + "、".join(LABELS[k] for k in missing) + "。请在上方补充，也可以先查看下方初筛。")
