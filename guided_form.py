@@ -180,15 +180,15 @@ def final_details(today, catalog):
 def guided_intake(today, catalog):
     step = st.session_state.setdefault("guided_step", 0)
     state = draft()
-    st.caption(f"第 {step + 1} 步，共 3 步 · {STEPS[step]}")
-    st.progress((step + 1) / 3)
-    st.write("① 项目基本情况 → ② 申请人情况 → ③ 匹配与准备")
     if step == 0:
         st.header("先介绍你的项目")
-        st.write("以选择和填写为主，不用先写一份申请书。暂未确定的信息可以以后补充。")
+        st.caption("不用先写申请书。填下已确定的信息，其余可以稍后补充。")
         optional_description(today)
-        field("name", "项目名称（选填）", "text")
-        field("art_types", "艺术类型（可多选）", "multi", ART_TYPES)
+        left, right = st.columns(2)
+        with left:
+            field("name", "项目名称（选填）", "text")
+        with right:
+            field("art_types", "艺术类型（可多选）", "multi", ART_TYPES)
         stage = field("stage", "这次希望资助哪个阶段？", options=["公开呈现", "创作开发"],
                       help="公开呈现：演出、展览、发行等面向观众的活动；创作开发：写作、研究或开发原创作品。可以暂未确定。")
         if stage == "公开呈现":
