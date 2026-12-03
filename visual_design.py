@@ -88,7 +88,7 @@ def page_header():
 
 
 def step_navigation(step):
-    labels = [("项目基本情况", "介绍你的创作"), ("申请人情况", "核对适用条件"), ("匹配与准备", "找到下一步行动")]
+    labels = [("项目与时间", "填写项目安排"), ("申请人与材料", "一次核对条件"), ("核对与提交", "生成完整计划")]
     items = []
     for index, (label, subtitle) in enumerate(labels):
         state = "active" if index == step else "done" if index < step else ""

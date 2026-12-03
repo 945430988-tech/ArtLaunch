@@ -9,6 +9,7 @@ from model_backend import configuration, enabled
 from pipeline import (research_agent, matching_agent, review_candidates, clarification_queue,
                       planning_agent, plan_markdown, fingerprint, DIMENSIONS)
 from research import collect, load_baseline
+from workflow import required_documents
 
 
 def show_table(rows):
@@ -81,8 +82,8 @@ def show_review(result, grant, project):
 
 def render(project, catalog, today, selected_grant=None):
     config = get_config()
-    st.header("寻找适合的资助")
-    st.write("先核对官方资料，再查看资格依据和推荐。选定资助后，整理材料与准备时间表。")
+    st.header("提交分析，查看申请方案")
+    st.write("资料核对无误后，点击下方按钮。系统会核对官网，生成匹配结果、材料清单和准备时间表。")
     st.caption("已整理两项 NAC 资助的部分规则；其他官网项目可检索查看，尚未核对的项目不参与评分。")
     if enabled(config):
         st.caption("开始分析会将项目资料和官方公开资料发送给配置的模型，用于资助摘要、匹配分析和准备建议。")
@@ -165,7 +166,7 @@ def render(project, catalog, today, selected_grant=None):
                 if not found["supported"]:
                     st.markdown(f"[{found['name']}]({found['url']})")
 
-    st.header("选择资助并准备申请")
+    st.header("你的申请准备方案")
     options = {i["grant"]["grant_id"]: i for i in match["candidates"]}
     ids = list(options)
     preferred = next((gid for gid in ids if options[gid]["grant"]["stage"] == project["stage"]), ids[0])
@@ -175,7 +176,14 @@ def render(project, catalog, today, selected_grant=None):
     candidate = options[selected]
     grant = candidate["grant"]
     prefix = f"plan_{st.session_state.get('intake_serial', 0)}_{selected}_"
-    prepared = preparation_checklist(grant, project.get("tags", []), prefix, project.get("prepared_codes", []))
+    if selected_grant:
+        prepared = project.get("prepared_docs", [])
+        st.subheader("申请材料清单")
+        st.caption("已根据前两步的信息生成。未标记备齐的材料已安排进下方准备计划，无需再次填写。")
+        for doc in required_documents(grant, project.get("tags", [])):
+            st.write(("✓ 已备齐 · " if doc in prepared else "待准备 · ") + doc)
+    else:
+        prepared = preparation_checklist(grant, project.get("tags", []), prefix, project.get("prepared_codes", []))
     planning_project = dict(project, prepared_docs=prepared)
     cycles = candidate["review"]["cycles"] if candidate["rankable"] else []
     cycle = st.selectbox("选择申请轮次", cycles, format_func=lambda c: c["apply_by"][:10] + " 截止", key=prefix + "cycle") if cycles else None
