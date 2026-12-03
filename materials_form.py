@@ -58,19 +58,20 @@ def preparation_checklist(grant, tags, prefix, prepared_codes=()):
     def extracted_ready(doc):
         terms = {"proposal": "提案", "budget": "预算表", "cv": "简历", "script": "剧本", "samples": "作品样本", "creative": "创作参考"}
         return any(terms.get(code, "__unknown__") in doc for code in prepared_codes)
+    def remember(doc, key):
+        memo[doc] = st.session_state[key]
     with st.container(border=True):
         for doc in docs:
             tag = conditional.get(doc)
             label = DOCUMENT_LABELS.get(tag, doc)
             key = prefix + "prepared_" + sha256(doc.encode()).hexdigest()[:16]
-            if key not in st.session_state:
-                st.session_state[key] = memo.get(doc, extracted_ready(doc))
-            checked = st.checkbox(label, key=key)
+            checked = st.checkbox(label, value=memo.get(doc, extracted_ready(doc)), key=key,
+                                  on_change=remember, args=(doc, key))
             memo[doc] = checked
             if checked:
                 ready.append(doc)
             if tag:
-                st.caption(f"因你勾选了「{SITUATIONS[tag][0]}」：{doc}")
+                st.caption(f"根据你填写的「{SITUATIONS[tag][0]}」：{doc}")
             else:
                 st.caption("本项资助的基础材料。" + BASE_HELP.get(doc, ""))
     st.caption(f"已标记准备好 {len(ready)} / {len(docs)} 项。勾选仅代表你自报备齐，材料内容仍需按官方指南核对。")
