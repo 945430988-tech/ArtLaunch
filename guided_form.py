@@ -40,7 +40,7 @@ def save_field(name, key):
 def field(name, label, kind="choice", options=None, help=None):
     state = draft()
     key = "guided_field_" + name
-    if key not in st.session_state:
+    if key not in st.session_state and kind != "date":
         st.session_state[key] = state.get(name, [] if kind == "multi" else "" if kind in {"text", "area"} else None)
     kwargs = dict(key=key, on_change=save_field, args=(name, key), help=help)
     fact = st.session_state.get("guided_extraction", {}).get("facts", {}).get(name)
@@ -51,7 +51,9 @@ def field(name, label, kind="choice", options=None, help=None):
     elif kind == "area":
         value = st.text_area(label, max_chars=3000, **kwargs)
     elif kind == "date":
-        value = st.date_input(label, value=None, **kwargs)
+        # Supply the draft as the browser's initial value when this field is
+        # remounted in another step; session state alone can render it empty.
+        value = st.date_input(label, value=state.get(name), **kwargs)
     elif kind == "number":
         value = st.number_input(label, min_value=0, value=None, step=100, **kwargs)
     elif kind == "multi":

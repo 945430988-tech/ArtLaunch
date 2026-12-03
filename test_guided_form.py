@@ -134,6 +134,17 @@ class GuidedFormTests(unittest.TestCase):
             self.assertTrue(any("可准备申请" in e.label for e in app.expander))
             model.assert_called_once()
 
+    def test_date_remount_sends_saved_value_to_browser(self):
+        app = form_project(when=date(2027, 4, 20))
+        event = widget(app, "date_input", "event")
+        self.assertEqual(event.value, date(2027, 4, 20))
+        self.assertEqual(list(event.proto.default), ["2027-04-20"])
+        event.set_value(None).run()
+        click(app, "修改项目基本情况")
+        event = widget(app, "date_input", "event")
+        self.assertIsNone(event.value)
+        self.assertEqual(list(event.proto.default), [])
+
     def test_reextract_replaces_old_facts_instead_of_leaking_them(self):
         app = form_project()
         widget(app, "number_input", "budget").set_value(5000).run()
