@@ -6,7 +6,6 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from streamlit.testing.v1 import AppTest
 
 from intake import LABELS, TAGS
 from llm_intake import (configuration, call_model, extract_project, validate_response,
@@ -118,26 +117,6 @@ class ModelIntakeTests(unittest.TestCase):
         with patch.dict("os.environ", {}, clear=True):
             self.assertEqual(configuration({"OPENAI_API_KEY": "test-secret"})["api_key"], "test-secret")
 
-    def test_ui_followup_overrides_without_another_model_call(self):
-        data = paraphrased()
-        data["fields"]["majority"] = dict(status="uncertain", value=None, quote="", reason="请确认成员身份比例。")
-        with patch("description_form.configuration", return_value={"api_key": "test", "model": "gpt-4o-mini"}), \
-             patch("llm_intake.call_model", return_value=data) as model:
-            app = AppTest.from_file(str(Path(__file__).with_name("app.py"))).run()
-            app.text_area[0].input(IDEA)
-            app.button[0].click().run()
-            self.assertFalse(app.exception)
-            self.assertEqual(next(w for w in app.number_input if w.label == LABELS["budget"]).value, 5000)
-            self.assertTrue(any("还需要你确认" == h.value for h in app.subheader))
-            next(w for w in app.selectbox if w.label == "补充回答").select("是").run()
-            next(w for w in app.button if w.label == "确认并继续").click().run()
-            self.assertFalse(app.exception)
-            self.assertEqual(next(w for w in app.selectbox if w.label == LABELS["majority"]).value, "是")
-            self.assertFalse(any("还需要你确认" == h.value for h in app.subheader))
-            self.assertTrue(any("可准备申请" in e.label for e in app.expander))
-            next(w for w in app.selectbox if w.label == LABELS["majority"]).select("否").run()
-            self.assertTrue(any("条件不符" in e.label for e in app.expander))
-            self.assertEqual(model.call_count, 1)
 
 
 if __name__ == "__main__":

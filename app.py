@@ -1,66 +1,18 @@
-import os
-import importlib.util
 from datetime import datetime
-
 import streamlit as st
-
+from guided_form import guided_intake
 from matching import SINGAPORE_TIME
-from workflow import assess, grants, make_plan
-from materials_form import project_situations, preparation_checklist
+from workflow import grants
+from workspace_ui import render
 
 st.set_page_config(page_title="ArtLaunch · 艺术资助规划", page_icon="🎭")
 st.title("ArtLaunch")
-st.write("为你的新加坡艺术项目寻找 NAC 资助，准备材料和申请时间表。")
-st.caption("申请前自查 · 当前覆盖两项 NAC 资助的部分规则，材料状态由申请人自报。")
+st.write("一步步填写项目，寻找新加坡艺术资助，整理申请材料和时间表。")
+st.caption("申请前自查 · 当前覆盖两项 NAC 资助的部分规则，最终资格由 NAC 核定。")
 today = datetime.now(SINGAPORE_TIME).date()
-choices = ["待确认", "是", "否"]
-kinds = {"独立艺术家": "individual", "非正式艺术团体": "collective", "注册机构": "arts_organisation"}
-
-idea = st.text_area("你想做什么项目？", placeholder="例如，我们是非正式剧团，计划明年4月15日在新加坡社区剧场公演原创戏剧。这是我们第一次申请。", max_chars=3000, key="idea")
-with st.expander("第一次使用？复制一段示例"):
-    st.code(f"我们是非正式剧团，多数成员是新加坡公民，非学校主办，也不属于课程。计划{today:%Y年%m月%d日}提交，2027年4月15日在新加坡社区剧场首演原创戏剧。首次申请。预算SGD5000。", language=None)
-    st.caption("系统会自动填写项目基本信息。你可以直接修改字段；未确定的信息留空，并在字段旁查看识别依据。")
-manual = st.toggle("逐项填写", help="打开后可使用完整表单。")
-if manual:
-    stage = st.radio("本次想资助哪个阶段？", ["公开呈现", "创作开发"], horizontal=True)
-    left, right = st.columns(2)
-    kind = kinds[left.selectbox("申请主体", list(kinds))]
-    budget = right.number_input("项目总预算（新加坡元）", min_value=0, step=100, value=5000)
-    submit = st.date_input("计划提交申请日期（新加坡时间）", value=today, min_value=today)
-    when = st.date_input("首场公开活动日期" if stage == "公开呈现" else "开始创作日期", value=None)
-    selected = project_situations("manual_") if stage == "公开呈现" else []
-    release = st.date_input("作品发行日期（首场公开活动请填发布会日期）", value=None) if "music" in selected else None
-    identity = majority = registered = record = local = "待确认"
-    if kind == "individual" or (kind == "collective" and stage == "创作开发"):
-        identity = st.selectbox("主申请人是否为新加坡公民或永久居民？", choices)
-    if kind == "collective" and stage == "公开呈现":
-        majority = st.selectbox("团体是否过半成员为新加坡公民或永久居民？", choices)
-    if kind == "arts_organisation":
-        registered = st.selectbox("是否在 ACRA 或社团注册局登记？", choices)
-    if stage == "创作开发":
-        record = st.selectbox("申请人是否已有可展示的艺术创作实绩？", choices)
-    else:
-        local = st.selectbox("是否在新加坡公开呈现？", choices)
-    school = st.selectbox("项目是否由学校主办或属于课程？", choices)
-    catalog = sorted(grants(), key=lambda g: g["stage"] != stage)
-    prepared = []
-    project = dict(idea=idea.strip(), stage=stage, kind=kind, budget=budget, submit=submit,
-                   event=when if stage == "公开呈现" else None, start=when if stage == "创作开发" else None,
-                   release=release, tags=selected, citizen=identity, majority=majority,
-                   registered=registered, record=record, local=local, school=school, prepared_docs=prepared, as_of=today)
-    if st.button("匹配资助", type="primary"):
-        if project["idea"]:
-            st.session_state.profile = project
-            st.session_state.pop("notes", None)
-        else:
-            st.warning("请写一两句项目想法。")
-    if project != st.session_state.get("profile"):
-        st.stop()
-else:
-    from description_form import describe
-    project = describe(idea.strip(), today, grants())
-    stage = project["stage"]
-    catalog = sorted(grants(), key=lambda g: g["stage"] != stage)
-
-from workspace_ui import render
-render(project, catalog, today)
+catalog = grants()
+result = guided_intake(today, catalog)
+if result is None:
+    st.stop()
+project, selected = result
+render(project, sorted(catalog, key=lambda g: g["stage"] != project.get("stage")), today, selected_grant=selected)

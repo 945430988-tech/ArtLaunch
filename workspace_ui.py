@@ -34,7 +34,52 @@ def get_config():
         return configuration()
 
 
-def render(project, catalog, today):
+def review_card(row, actionable=False):
+    labels = {"符合": "已符合", "不符合": "暂不符合", "信息不足": "待确认", "无可选轮次": "等待新轮次"}
+    with st.container(border=True):
+        st.markdown(f"**{row['label']}** · {labels.get(row['status'], row['status'])}")
+        st.write("你的填写：" + row["evidence"])
+        st.write("资助要求：" + row["rule"])
+        if actionable:
+            st.info("下一步：" + row["action"])
+
+
+def show_review(result, grant, project):
+    """Prioritize the decision; do not ask for irrelevant facts on a blocked grant."""
+    rows = result["review"]
+    failed = [r for r in rows if r["status"] == "不符合"]
+    pending = [r for r in rows if r["status"] == "信息不足"]
+    direction = next((r for r in failed if r["label"] == "项目方向"), None)
+    if failed:
+        st.markdown("#### 不匹配原因")
+    if direction:
+        st.warning("暂不匹配：资助阶段不同")
+        st.write(f"你选择的是「{project.get('stage')}」，这项资助支持「{grant['stage']}」。建议先查看与你的项目阶段相符的资助。")
+        st.caption("目前无需为这项资助补填其他信息。若项目阶段填错，可在上方修改项目基本情况。")
+        focus, actionable = failed, False
+    elif failed:
+        st.warning(f"有 {len(failed)} 项条件暂不符合")
+        if result["status"] == "日期不符":
+            st.write(result["timing"])
+        st.caption("先核对下方不符合项。其他缺失信息暂不影响当前结论，无需急着补填。")
+        focus, actionable = failed, True
+    elif result["status"] == "方向相符 · 等待新轮次":
+        st.info("方向相符，目前没有可申请的已收录轮次")
+        st.write("可以先准备可复用材料，关注官网公布的新轮次。其他待确认信息留到申请前补充。")
+        focus, actionable = [], False
+    elif pending:
+        st.info("待确认：" + "；".join(r["label"] for r in pending))
+        st.caption("这些信息尚未填写完整，暂时无法判断是否匹配。可回到上方表单补充。")
+        focus, actionable = [], False
+    else:
+        st.success("暂未发现不匹配项，可继续准备申请。")
+        st.caption("可继续查看材料清单和准备计划。这里只核对部分明确条件，最终资格仍由 NAC 审核。")
+        focus, actionable = [], False
+    for row in focus:
+        review_card(row, actionable)
+
+
+def render(project, catalog, today, selected_grant=None):
     config = get_config()
     st.header("寻找适合的资助")
     st.write("先核对官方资料，再查看资格依据和推荐。选定资助后，整理材料与准备时间表。")
@@ -78,6 +123,11 @@ def render(project, catalog, today):
     for message in match["warnings"]:
         st.warning(message)
 
+    # Keep the initial page focused on inputs and the explicit analysis action.
+    # Material preparation, reports and results become available after analysis.
+    if not run:
+        return
+
     st.header("匹配结果")
     for item in match["candidates"]:
         grant, result = item["grant"], item["review"]
@@ -87,14 +137,11 @@ def render(project, catalog, today):
             st.caption(status + "。规则仍只覆盖部分条件。")
             for issue in item["issues"]:
                 st.warning(issue)
+            show_review(result, grant, project)
             for summary in research.get("summaries", []):
                 if summary["grant_id"] == grant["grant_id"]:
                     st.write(summary["summary"])
                     st.caption("官方原文：" + summary["quote"])
-            st.write(grant["purpose"])
-            st.markdown("#### 逐项资格初筛")
-            show_table([{"审核项": r["label"], "结果": r["status"], "你的填写": r["evidence"], "判断依据": r["rule"], "下一步": r["action"]} for r in result["review"]])
-            st.write(result["timing"])
             if item["score"] is not None:
                 st.metric("推荐契合度（不是获批概率）", f"{item['score']:.0f} / 100")
             elif not item["rankable"]:
@@ -122,8 +169,8 @@ def render(project, catalog, today):
     options = {i["grant"]["grant_id"]: i for i in match["candidates"]}
     ids = list(options)
     preferred = next((gid for gid in ids if options[gid]["grant"]["stage"] == project["stage"]), ids[0])
-    selection_key = "selected_grant_" + project["stage"]
-    selected = st.selectbox("你想准备哪项资助？", ids, index=ids.index(preferred), key=selection_key,
+    selection_key = "selected_grant_" + (project.get("stage") or "未确定")
+    selected = selected_grant or st.selectbox("你想准备哪项资助？", ids, index=ids.index(preferred), key=selection_key,
                             format_func=lambda gid: options[gid]["grant"]["name"])
     candidate = options[selected]
     grant = candidate["grant"]
