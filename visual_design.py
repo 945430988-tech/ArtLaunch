@@ -14,6 +14,7 @@ def page_header():
     h2 { font-size:1.6rem!important; padding-top:.25rem!important; }
     h3 { font-size:1.2rem!important; }
     [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color:var(--al-muted)!important; }
+    [data-testid="stCaptionContainer"] { opacity:1!important; }
     [data-testid="stWidgetLabel"] p { font-weight:550; color:#364b43; }
     .st-key-intake_card { background:#fffefa; border:1px solid #e0e5dc;
         border-radius:22px; padding:30px 34px; box-shadow:0 8px 30px #283d3010; }
