@@ -28,7 +28,11 @@ DATES = {"submit", "event", "release", "start"}
 MARKERS = {"submit": r"提交|递交|递件|交申请", "event": r"首演|公演|首场|开展览|举办展览|发布会",
            "release": r"发行", "start": r"开始创作|开始写作|动笔"}
 DATE_PATTERN = re.compile(r"(?:(\d{4})[-年/.]|(今年|明年|后年))(\d{1,2})[-月/.](\d{1,2})(?:日|号)?(?!\d)")
-LOCAL_ID = r"(?:新加坡(?:公民|人|永久居民|PR)|本地公民)"
+LOCAL_ID = r"(?:新加坡(?:公民(?:或|和|及)(?:新加坡)?(?:永久居民|PR)|公民|人|永久居民|PR)|本地公民)"
+
+
+def combined_local_identity(text):
+    return "公民" in text and bool(re.search(r"永久居民|PR", text, re.I))
 RULES = {
     "stage": [("公开呈现", r"公演|首演|公开演出|公开呈现|举办展览|录制.{0,4}(?:专辑|音乐)"),
               ("创作开发", r"创作开发|开始创作|开发.{0,5}(?:新作|剧本)|创作.{0,3}(?:新作|新剧本)")],
@@ -81,6 +85,9 @@ def extract(idea, today):
                     if re.match(r"(?:吗|待确认|尚未确定)", clause[m.end():]):
                         uncertain.add(key)
                         continue
+                    # A minority of citizens alone does not rule out additional PRs.
+                    if key == "majority" and value == "否" and not combined_local_identity(m.group()):
+                        continue
                     remember(key, value, m.group())
                     if value == "否":
                         negative_spans.append(m.span())
@@ -89,7 +96,8 @@ def extract(idea, today):
         if ratio and not re.search(r"可能|不确定|是否|约|不是|并非|不属|没有", clause):
             total, local = map(int, ratio.groups())
             if 0 < total and local <= total:
-                remember("majority", "是" if 2 * local > total else "否", ratio.group())
+                if 2 * local > total or combined_local_identity(ratio.group()):
+                    remember("majority", "是" if 2 * local > total else "否", ratio.group())
         keys = [key for key, marker in MARKERS.items() if re.search(marker, clause)]
         dates = list(DATE_PATTERN.finditer(clause))
         if len(dates) > 1 or re.search(r"原定|暂定|可能|待定|左右|大约|改期|取消|不是|尚未|不确定|不会|不再|未计划|或", clause):

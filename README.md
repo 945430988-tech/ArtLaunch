@@ -106,6 +106,8 @@ python -m unittest discover -v
 python check_pipeline.py --provider rules
 # 真实本机 Codex：提取、Research、Matching、Planning
 python check_pipeline.py --provider codex
+# 改写、身份缺失、模糊日期、合计恰好半数的真实提取检查
+python check_model.py --provider codex
 # 或调用配置的 OpenAI API
 python check_pipeline.py --provider openai
 ```

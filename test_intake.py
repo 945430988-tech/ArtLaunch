@@ -40,7 +40,8 @@ class IntakeTests(unittest.TestCase):
         ]:
             with self.subTest(text=text):
                 self.assertNotIn(key, profile(text))
-        self.assertEqual(profile("不过半成员是新加坡公民。")["majority"], "否")
+        self.assertNotIn("majority", profile("不过半成员是新加坡公民。"))
+        self.assertEqual(profile("不过半成员是新加坡公民或永久居民。")["majority"], "否")
         self.assertEqual(profile("非学校主办，也不属于课程。")["school"], "否")
         self.assertEqual(profile("成员过半是新加坡公民。")["majority"], "是")
 
@@ -65,7 +66,10 @@ class IntakeTests(unittest.TestCase):
         self.assertNotIn("majority", profile("我们在新加坡公演，成员身份不确定。"))
         self.assertNotIn("stage", profile("我们不是要公演。"))
         self.assertNotIn("event", profile("可能2027年4月15日首演。"))
-        self.assertEqual(profile("4名成员中2人是新加坡公民")["majority"], "否")
+        self.assertNotIn("majority", profile("4名成员中2人是新加坡公民"))
+        self.assertNotIn("majority", profile("4名成员中2人是新加坡永久居民"))
+        self.assertEqual(profile("4名成员中2人是新加坡公民或永久居民")["majority"], "否")
+        self.assertEqual(profile("4名成员中3人是新加坡公民")["majority"], "是")
 
     def test_answer_one_question_in_browser(self):
         app = AppTest.from_file(str(Path(__file__).with_name("app.py"))).run()

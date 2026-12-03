@@ -61,8 +61,8 @@ class ModelIntakeTests(unittest.TestCase):
 
     def test_unknown_ambiguous_and_conflicting_claims_stay_empty(self):
         data = response(event=("2027-04-15", "明年四月中旬"),
-                        majority=("是", "6名成员中3人是新加坡公民"))
-        result = validate_response(data, "明年四月中旬。6名成员中3人是新加坡公民。", TODAY)
+                        majority=("是", "6名成员中3人是新加坡公民或永久居民"))
+        result = validate_response(data, "明年四月中旬。6名成员中3人是新加坡公民或永久居民。", TODAY)
         self.assertNotIn("event", result.facts)
         self.assertNotIn("majority", result.facts)
         data["fields"]["event"] = dict(status="uncertain", value=None, quote="两天都可能", reason="请确定具体日期。")
