@@ -18,7 +18,7 @@ def required_documents(grant, tags):
 
 
 def assess(grant, project):
-    pp = grant["grant_id"] == "nac-pp-general"
+    pp = grant["stage"] == "公开呈现"
     rows = []
     supported = grant["applicant_types"]
     kind = project.get("kind")

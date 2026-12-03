@@ -8,6 +8,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from intake import DATES, LABELS, OPTIONS, TAGS, extract
+from model_backend import ModelUnavailable, configuration, enabled, structured_call
 
 
 @dataclass
@@ -17,18 +18,16 @@ class IntakeResult:
     reasons: dict = field(default_factory=dict)
     mode: str = "model"
     notice: str = ""
+    prepared_codes: list = field(default_factory=list)
 
 
-class ModelUnavailable(Exception):
-    """Safe, user-facing error without credentials, response bodies or project text."""
+PREPARED_CODES = ["proposal", "budget", "cv", "script", "samples", "creative"]
 
 
-def configuration(secrets=None):
-    secrets = secrets or {}
-    return {
-        "api_key": os.getenv("OPENAI_API_KEY") or secrets.get("OPENAI_API_KEY", ""),
-        "model": os.getenv("ARTLAUNCH_INTAKE_MODEL") or secrets.get("ARTLAUNCH_INTAKE_MODEL", "gpt-4o-mini"),
-    }
+def prepared_from_text(idea):
+    names = {"proposal": "提案", "budget": "预算表", "cv": "简历", "script": "剧本|手稿", "samples": "作品样本", "creative": "构想稿|草图|试写"}
+    return [key for key, name in names.items() if any(re.search(rf"(?:{name})(?:已经|已)(?:完成|备齐|准备好)", c) and
+            not re.search(r"没|未|不|部分|一半|可能", c) for c in re.split(r"[，,。；;]", idea))]
 
 
 def object_schema(properties):
@@ -56,7 +55,9 @@ def output_schema():
             value = {"type": ["string", "null"], "enum": OPTIONS.get(key, ["是", "否"]) + [None]}
         properties[key] = claim_schema(value)
     return object_schema({"fields": object_schema(properties), "tags": object_schema({
-        key: claim_schema({"type": ["boolean", "null"]}) for key in TAGS})})
+        key: claim_schema({"type": ["boolean", "null"]}) for key in TAGS}),
+        "prepared_materials": {"type": "array", "items": object_schema({
+            "code": {"type": "string", "enum": PREPARED_CODES}, "quote": {"type": "string"}})}})
 
 
 INSTRUCTIONS = """你是艺术项目资料提取器，只提取申请人明确表达的信息，不审核资格，不提供资助建议。
@@ -78,6 +79,7 @@ local=是否在新加坡公开呈现。school=是否由学校主办或属于课�
 这些布尔字段的 value 使用 是/否。未提及不等于否。
 tags: theatre=戏剧或文学，music=音乐录制，conference=会议，first=首次申请或被要求作品样本，sep=自雇人士申请。
 未明确说明的tag也必须unknown，不自动断言首次申请。不根据这些标签自行增加资格判断。
+prepared_materials只记录用户明确说已完整准备好的材料，未提及或只完成部分不能加入。code: proposal提案、budget预算表、cv简历、script完整剧本手稿、samples作品样本、creative创作参考。quote逐字引用完整连续原文。
 """
 
 
@@ -92,6 +94,8 @@ def has_exact_date(quote):
 
 
 def call_model(idea, today, config):
+    if config.get("provider") == "codex":
+        return structured_call(INSTRUCTIONS, {"today_singapore": today.isoformat(), "description": idea}, output_schema(), config, "intake")
     payload = {"model": config["model"], "messages": [
         {"role": "system", "content": INSTRUCTIONS},
         {"role": "user", "content": json.dumps({"today_singapore": today.isoformat(), "description": idea}, ensure_ascii=False)},
@@ -124,6 +128,9 @@ def validate_response(data, idea, today):
     if not isinstance(data, dict) or not isinstance(data.get("fields"), dict) or not isinstance(data.get("tags"), dict):
         raise ModelUnavailable("模型回复格式不完整，请重试。")
     result = IntakeResult({}, [])
+    for material in data.get("prepared_materials", []):
+        if isinstance(material, dict) and material.get("code") in PREPARED_CODES and material.get("quote") and material["quote"] in idea and not re.search(r"没|未|不|部分|一半|可能", material["quote"]):
+            result.prepared_codes.append(material["code"])
     rule_facts, _ = extract(idea, today)
     for key in list(LABELS) + list(TAGS):
         tag = key in TAGS
@@ -172,12 +179,12 @@ def validate_response(data, idea, today):
 
 
 def extract_project(idea, today, config):
-    if not config.get("api_key"):
+    if not enabled(config):
         facts, tags = extract(idea, today)
-        return IntakeResult(facts, tags, mode="rules", notice="尚未配置大模型，目前使用基础规则提取；复杂说法请直接补充或修改字段。")
+        return IntakeResult(facts, tags, mode="rules", notice="尚未配置大模型，目前使用基础规则提取；复杂说法请直接补充或修改字段。", prepared_codes=prepared_from_text(idea))
     try:
         return validate_response(call_model(idea, today, config), idea, today)
     except ModelUnavailable as exc:
         # No invented answers and no silent claim that AI succeeded.
         facts, tags = extract(idea, today)
-        return IntakeResult(facts, tags, mode="fallback", notice=str(exc) + " 本次已改用基础规则，未确定的字段请补充确认。")
+        return IntakeResult(facts, tags, mode="fallback", notice=str(exc) + " 本次已改用基础规则，未确定的字段请补充确认。", prepared_codes=prepared_from_text(idea))

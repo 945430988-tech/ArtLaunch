@@ -43,7 +43,7 @@ if manual:
         local = st.selectbox("是否在新加坡公开呈现？", choices)
     school = st.selectbox("项目是否由学校主办或属于课程？", choices)
     catalog = sorted(grants(), key=lambda g: g["stage"] != stage)
-    prepared = preparation_checklist(catalog[0], selected, "manual_" + catalog[0]["grant_id"])
+    prepared = []
     project = dict(idea=idea.strip(), stage=stage, kind=kind, budget=budget, submit=submit,
                    event=when if stage == "公开呈现" else None, start=when if stage == "创作开发" else None,
                    release=release, tags=selected, citizen=identity, majority=majority,
@@ -62,42 +62,5 @@ else:
     stage = project["stage"]
     catalog = sorted(grants(), key=lambda g: g["stage"] != stage)
 
-st.header("匹配结果")
-for grant in catalog:
-    result = assess(grant, project)
-    with st.expander(f"{grant['name']}　·　{result['status']}", expanded=grant["stage"] == stage):
-        st.write(grant["purpose"])
-        st.markdown("#### 逐项资格初筛")
-        st.markdown("| 审核项 | 结果 | 你的填写 | 判断依据 | 下一步 |\n|---|---|---|---|---|\n" +
-                    "\n".join(f"| {r['label']} | {r['status']} | {r['evidence']} | [{r['rule']}]({r['source']}) | {r['action']} |"
-                              for r in result["review"]))
-        st.write(result["timing"])
-        for item in result["missing"]:
-            st.write("待确认 ·", item)
-        st.caption(f"资料核对于 {grant['checked_on']} · [NAC 官方说明]({grant['source_url']}) · [完整条件]({grant['guidelines_url']})")
-        if grant["stage"] == stage:
-            st.markdown("#### 材料准备情况")
-            st.markdown("| 材料 | 为何需要 | 自报进度 |\n|---|---|---|\n" +
-                        "\n".join(f"| {d['label']} | [{d['rule']}]({d['source']}) | {d['status']} |"
-                                  for d in result["documents"]))
-        if grant["stage"] != stage:
-            continue
-        st.caption("还需复核：" + grant["manual_checks"])
-        cycles = result["cycles"] if result["status"] not in {"条件不符", "日期不符"} else []
-        cycle = st.selectbox("选择申请轮次", cycles, format_func=lambda c: c["apply_by"][:10] + " 截止") if cycles else None
-        plan = make_plan(grant, project, result, cycle, today)
-        st.markdown(plan[plan.rindex("\n## 材料清单"):])
-        if os.getenv("OPENAI_API_KEY") and importlib.util.find_spec("crewai") and result["status"] in {"可准备申请", "需补充信息"}:
-            if st.button("生成 AI 提案建议", help="将本次项目资料发送给配置的模型。"):
-                try:
-                    from agents import writing_notes
-                    with st.spinner("正在整理针对这份提案的建议…"):
-                        st.session_state.notes = (plan, writing_notes(grant, project, result, plan))
-                except Exception:
-                    st.warning("未能取得模型回复。你仍可下载已生成的申请计划。")
-        notes = st.session_state.get("notes")
-        if notes and notes[0] == plan:
-            st.subheader("AI 提案建议")
-            st.write(notes[1])
-            plan += "\n\n## AI 提案建议\n\n" + notes[1]
-        st.download_button("下载审核与准备计划（Markdown）", plan.encode("utf-8"), file_name=f"ArtLaunch-{grant['grant_id']}.md", mime="text/markdown")
+from workspace_ui import render
+render(project, catalog, today)

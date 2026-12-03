@@ -118,6 +118,8 @@ def pending(project, catalog, today):
     result = assess(grant, preview)
     if result["status"] in {"条件不符", "日期不符", "方向相符 · 等待新轮次"}:
         return []
+    if project.get("submit") and project["submit"] < today:
+        return ["submit"]
     fields = [key for row in result["review"] if row["status"] == "信息不足"
               for key in row["fields"] if not project.get(key)]
     priority = ["event", "start", "release", "kind"]

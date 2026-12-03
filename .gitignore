@@ -11,3 +11,4 @@ __pycache__/
 dist/
 .crew-data/
 data/research_snapshot.json
+.local-runs/

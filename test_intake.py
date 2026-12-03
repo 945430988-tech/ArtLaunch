@@ -80,7 +80,7 @@ class IntakeTests(unittest.TestCase):
         majority.select("是").run()
         self.assertFalse(app.exception)
         self.assertTrue(any("可准备申请" in e.label for e in app.expander))
-        self.assertEqual(len(app.get("download_button")), 1)
+        self.assertEqual(len(app.get("download_button")), 2)
 
     def test_fixed_fields_edit_clear_and_reextract(self):
         app = AppTest.from_file(str(Path(__file__).with_name("app.py"))).run()

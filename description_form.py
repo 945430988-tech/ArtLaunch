@@ -2,6 +2,7 @@ import streamlit as st
 
 from intake import DATES, LABELS, OPTIONS, QUESTIONS, pending
 from llm_intake import configuration, extract_project
+from model_backend import enabled
 from workflow import KIND_NAMES
 from materials_form import project_situations, preparation_checklist
 
@@ -11,18 +12,19 @@ def describe(idea, today, catalog):
         config = configuration(st.secrets)
     except FileNotFoundError:
         config = configuration()
-    if config["api_key"]:
-        st.caption("点击提取会将这段项目描述发送给 OpenAI 识别字段。资格判断仍由规则完成；请勿填写证件号码等无关个人资料。")
+    if enabled(config):
+        st.caption("点击提取会通过配置的 OpenAI / 本机 Codex 服务识别字段。资格判断仍由规则完成；请勿填写证件号码等无关个人资料。")
     else:
         st.caption("基础规则模式：管理员配置模型后，可自动理解更多说法。")
     if st.button("提取信息并初筛", type="primary"):
         if not idea.strip():
             st.warning("请先写一两句项目想法。")
             st.stop()
-        with st.spinner("正在理解项目描述…" if config["api_key"] else "正在提取项目信息…"):
+        with st.spinner("正在理解项目描述…" if enabled(config) else "正在提取项目信息…"):
             extraction = extract_project(idea, today, config)
         st.session_state.intake = dict(idea=idea, facts=extraction.facts, tags=extraction.tags,
-                                       reasons=extraction.reasons, mode=extraction.mode, notice=extraction.notice, edits={},
+                                       reasons=extraction.reasons, mode=extraction.mode, notice=extraction.notice,
+                                       prepared_codes=extraction.prepared_codes, edits={},
                                        revision=st.session_state.get("intake_serial", 0) + 1)
         st.session_state.intake_serial = st.session_state.intake["revision"]
         st.session_state.pop("notes", None)
@@ -30,7 +32,7 @@ def describe(idea, today, catalog):
     if not state or state["idea"] != idea:
         st.stop()
     prefix = f"intake_{state['revision']}_"
-    project = dict(idea=idea, budget=None, as_of=today, tags=state["tags"])
+    project = dict(idea=idea, budget=None, as_of=today, tags=state["tags"], prepared_codes=state.get("prepared_codes", []))
     project.update({k: v for k, (v, quote) in state["facts"].items()})
     project.update(state["edits"])
     for name in LABELS:
@@ -121,7 +123,7 @@ def describe(idea, today, catalog):
         st.info("请先在「资助阶段」中选择本次申请的方向，其余字段可以暂时留空。")
         st.stop()
     grant = next(g for g in catalog if g["stage"] == stage)
-    project["prepared_docs"] = preparation_checklist(grant, project["tags"], prefix + grant["grant_id"])
+    project["prepared_docs"] = []
     missing = list(dict.fromkeys(pending(project, catalog, today)))
     if missing:
         st.info("影响当前审核结果的待确认字段：" + "、".join(LABELS[k] for k in missing) + "。请在上方补充，也可以先查看下方初筛。")

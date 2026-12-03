@@ -47,7 +47,7 @@ def project_situations(prefix, selected=(), automatic=False):
     return chosen
 
 
-def preparation_checklist(grant, tags, prefix):
+def preparation_checklist(grant, tags, prefix, prepared_codes=()):
     st.subheader("你已准备好哪些材料？")
     st.write("下面是根据当前项目情况整理的清单。手头已有完整材料的，请勾选。")
     st.caption("可以跳过，稍后再准备。未勾选表示尚未确认备齐；这里仅记录准备进度，无需上传文件。")
@@ -55,13 +55,16 @@ def preparation_checklist(grant, tags, prefix):
     conditional = {doc: tag for tag, doc in grant["conditional_documents"].items()}
     memo = st.session_state.setdefault(prefix + "prepared_memory", {})
     ready = []
+    def extracted_ready(doc):
+        terms = {"proposal": "提案", "budget": "预算表", "cv": "简历", "script": "剧本", "samples": "作品样本", "creative": "创作参考"}
+        return any(terms.get(code, "__unknown__") in doc for code in prepared_codes)
     with st.container(border=True):
         for doc in docs:
             tag = conditional.get(doc)
             label = DOCUMENT_LABELS.get(tag, doc)
             key = prefix + "prepared_" + sha256(doc.encode()).hexdigest()[:16]
             if key not in st.session_state:
-                st.session_state[key] = memo.get(doc, False)
+                st.session_state[key] = memo.get(doc, extracted_ready(doc))
             checked = st.checkbox(label, key=key)
             memo[doc] = checked
             if checked:

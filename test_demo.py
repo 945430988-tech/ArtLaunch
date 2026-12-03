@@ -20,6 +20,8 @@ class DemoTests(unittest.TestCase):
             field.select("否" if "学校" in field.label else "是")
         app.button[0].click().run()
         self.assertFalse(app.exception)
+        next(b for b in app.button if b.label == "检索官网并分析匹配").click().run()
+        self.assertFalse(app.exception)
         return app
 
     def setUp(self):
@@ -32,43 +34,51 @@ class DemoTests(unittest.TestCase):
         clock = patch("datetime.datetime", DemoClock)
         clock.start()
         self.addCleanup(clock.stop)
+        from research import load_baseline
+        baseline = load_baseline()
+        research = patch("workspace_ui.obtain_research", return_value={"records": {gid: dict(status="current", issues=[], evidence=e) for gid, e in baseline.items()}, "discovered": [], "retrieved": "test"})
+        research.start()
+        self.addCleanup(research.stop)
 
     def test_public_show(self):
         app = self.run_project("把已完成的戏剧带到社区公演", "公开呈现", date(2027, 4, 15))
-        self.assertIn("可准备申请", app.expander[1].label)
-        self.assertEqual(len(app.get("download_button")), 1)
-        self.assertTrue(any("官方截止：2026-12-15" in m.value for m in app.markdown))
+        self.assertTrue(any("可准备申请" in e.label for e in app.expander))
+        self.assertEqual(len(app.get("download_button")), 2)
+        self.assertTrue(any("官方截止（新加坡时间）：2026-12-15" in m.value for m in app.markdown))
 
     def test_creation(self):
         app = self.run_project("开发新的原创剧本", "创作开发", date(2027, 4, 15))
-        self.assertIn("等待新轮次", app.expander[1].label)
-        self.assertTrue(any("至少两份" in m.value for m in app.markdown))
+        self.assertTrue(any("等待新轮次" in e.label for e in app.expander))
+        self.assertTrue(any("至少两份" in c.label for c in app.checkbox))
         self.assertFalse(any("官方截止：" in m.value for m in app.markdown))
-        self.assertEqual(len(app.get("download_button")), 1)
+        self.assertEqual(len(app.get("download_button")), 2)
 
     def test_show_too_early(self):
         app = self.run_project("社区展演", "公开呈现", date(2027, 4, 14))
-        self.assertIn("日期不符", app.expander[1].label)
+        self.assertTrue(any("日期不符" in e.label for e in app.expander))
         self.assertTrue(any("早于" in m.value and "2027-04-15" in m.value for m in app.markdown))
-        self.assertEqual(len(app.get("download_button")), 1)
+        self.assertEqual(len(app.get("download_button")), 2)
 
     def test_only_changed_answer_changes_its_review_row(self):
         app = self.run_project("首次申请的非正式剧团在社区公开演出", "公开呈现", date(2027, 4, 15))
         next(w for w in app.checkbox if w.label == "项目包含戏剧或文学作品").check()
         next(w for w in app.checkbox if w.label == "这是首次申请，或 NAC 已要求提供作品样本").check().run()
+        app.button[0].click().run()
         for w in app.checkbox:
             if w.key and "prepared_" in w.key:
                 w.check()
-        app.button[0].click().run()
+        app.run()
         self.assertFalse(app.exception)
         def visible_rows(prefix):
             table = next(m.value for m in app.markdown if m.value.startswith("| " + prefix))
             return {parts[0]: parts[1:] for row in table.splitlines()[2:]
                     if (parts := [cell.strip() for cell in row.strip("|").split("|")])}
         baseline = visible_rows("审核项")
-        docs = visible_rows("材料")
+        def prepared_values():
+            return {w.label: w.value for w in app.checkbox if w.key and "prepared_" in w.key}
+        docs = prepared_values()
         self.assertEqual(len(docs), 5)
-        self.assertTrue(all(d[-1] == "自报已准备" for d in docs.values()))
+        self.assertTrue(all(docs.values()))
         self.assertTrue(all(r[0] == "符合" for r in baseline.values()))
         for day, majority, label, expected, overall in [
             (14, "是", "首场公开活动", "不符合", "日期不符"),
@@ -81,8 +91,8 @@ class DemoTests(unittest.TestCase):
             current = visible_rows("审核项")
             self.assertEqual({k for k in baseline if current[k] != baseline[k]}, {label})
             self.assertEqual(current[label][0], expected)
-            self.assertEqual(visible_rows("材料"), docs)
-            self.assertIn(overall, app.expander[1].label)
+            self.assertEqual(prepared_values(), docs)
+            self.assertTrue(any(overall in e.label for e in app.expander))
 
 
 if __name__ == "__main__":

@@ -1,2 +1,4 @@
 beautifulsoup4>=4.12,<5
 streamlit>=1.45,<2
+crewai==1.15.39
+pypdf>=5,<7
